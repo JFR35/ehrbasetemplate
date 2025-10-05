@@ -30,7 +30,7 @@ import org.ehrbase.openehr.sdk.generator.commons.shareddefinition.Territory;
     date = "2025-10-02T18:52:14.429027200+02:00",
     comments = "https://github.com/ehrbase/openEHR_SDK Version: null"
 )
-@Template("Presión Sanguínea")
+@Template("Presion Sanguinea")
 public class PresionSanguineaComposition implements CompositionEntity {
   /**
    * Path: Presión Sanguínea/category

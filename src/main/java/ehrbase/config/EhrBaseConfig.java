@@ -12,12 +12,12 @@ import org.springframework.context.annotation.Configuration;
 
 import java.io.File;
 import java.net.URI;
+import java.util.Arrays;
 
 @Slf4j
 @Configuration
 public class EhrBaseConfig {
 
-    // Variables para credenciales  definidas en properties, aún no se aplica ningún gestor de secretos
     @Value("${ehrbase.url}")
     private String ehrBaseUrl;
 
@@ -30,27 +30,41 @@ public class EhrBaseConfig {
     @Value("${ehrbase.templates.path}")
     private String templatePath;
 
-    // Carga los archivos de los templates en mi path de resources
     @Bean
     public TemplateProvider templateProvider() {
         File templateDirectory = new File(templatePath);
-        log.info("Verifying Files : {}", templatePath);
-        for (File file : templateDirectory.listFiles()) {
-            log.info("Founded: {}", file.getName());
-        }
+
+        log.info("Verifying template directory: {}", templatePath);
+
         if (!templateDirectory.exists() || !templateDirectory.isDirectory()) {
             throw new RuntimeException("Invalid template directory: " + templatePath);
         }
+
+        log.info("Template directory contents: {}", Arrays.toString(templateDirectory.list()));
+
         FileBasedTemplateProvider provider = new FileBasedTemplateProvider(templateDirectory.toPath());
-        log.info("Templates loaded: {}", provider.find(templatePath));
+
+        // TEST: verificar si el template se carga correctamente
+        String testTemplateId = "Presion Sanguinea"; // debe coincidir con <template_id> dentro del .opt
+        boolean found = provider.find(testTemplateId).isPresent();
+        log.info("Template '{}' found: {}", testTemplateId, found);
+
+        if (!found) {
+            log.warn("Template '{}' no fue cargado. Revisa el path o el template_id.", testTemplateId);
+        }
+
         return provider;
     }
 
-    // Inicializa el cliente EHRbase en la URL definida en las variables
     @Bean
-    public OpenEhrClient openEhrClient(TemplateProvider templateProvider) {
+    public OpenEhrClient openEhrClient() {
         try {
-            OpenEhrClientConfig config = new OpenEhrClientConfig(URI.create(ehrBaseUrl));
+            URI uri = URI.create(ehrBaseUrl);
+            if (!uri.getScheme().equals("http") && !uri.getScheme().equals("https")) {
+                throw new IllegalArgumentException("Invalid URL scheme: " + ehrBaseUrl);
+            }
+            log.info("EHRBase is OK : {}", ehrBaseUrl);
+            OpenEhrClientConfig config = new OpenEhrClientConfig(uri);
             return new DefaultRestClient(config);
         } catch (Exception e) {
             throw new RuntimeException("Failed to initialize EHR client", e);
