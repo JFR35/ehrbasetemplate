@@ -57,11 +57,9 @@ public class EhrBaseService {
             if (!exists) {
                 logger.warn("Template '{}' no encontrado. Intentando cargarlo automáticamente...", TEMPLATE_ID);
 
-                // Ruta absoluta del template .opt
                 String templatePath = "C:/Users/juanf/IdeaProjects/ehrbase/src/main/resources/templates/" + TEMPLATE_ID + ".opt";
                 uploadTemplate(templatePath);
 
-                // Reintento verificar
                 exists = templateProvider.find(TEMPLATE_ID).isPresent();
                 if (!exists) {
                     throw new RuntimeException("Template '" + TEMPLATE_ID + "' no pudo cargarse automáticamente.");
@@ -76,7 +74,6 @@ public class EhrBaseService {
         }
     }
 
-
     private void uploadTemplate(String templateFilePath) {
         try {
             Path path = Paths.get(templateFilePath);
@@ -87,21 +84,24 @@ public class EhrBaseService {
 
             HttpEntity<byte[]> request = new HttpEntity<>(optBytes, headers);
 
-            String url = ehrBaseUrl + "/rest/template";
+            String url = ehrBaseUrl + "/rest/openehr/v1/definition/template/adl1.4";
             ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
 
             if (!response.getStatusCode().is2xxSuccessful()) {
                 throw new RuntimeException("Error cargando template: " + response.getBody());
             }
 
+            log.info("Template cargado exitosamente desde: {}", templateFilePath);
         } catch (Exception e) {
             throw new RuntimeException("Error leyendo o subiendo template: " + e.getMessage(), e);
         }
     }
+
     public boolean verifyConnection() {
         try {
-            String url = ehrBaseUrl + "/rest/openehr/v1/status";
+            String url = ehrBaseUrl + "/rest/openehr/v1/definition/template/adl1.4";
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+            log.info("EHRbase connection test response: {}", response.getBody());
             return response.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
             log.error("EHRbase connection failed", e);
@@ -117,19 +117,15 @@ public class EhrBaseService {
 
     public String createBloodPressureComposition(BloodPressureRequestDTO request, String ehrId) {
         try {
-            // Verifica que el template esté registrado justo cuando se usa
             Optional<?> template = templateProvider.find(TEMPLATE_ID);
             if (template.isEmpty()) {
                 throw new RuntimeException("Template '" + TEMPLATE_ID + "' no registrado en EHRbase.");
             }
 
-            // Genera UUID del EHR si no está dado
             UUID ehrUUID = ehrId != null ? UUID.fromString(ehrId) : createPatientEhr(request.getPatientId());
 
-            // Construye la composición
             PresionSanguineaComposition composition = buildBloodPressureComposition(request);
 
-            // Guarda la composición en EHRbase
             PresionSanguineaComposition saved = openEhrClient.compositionEndpoint(ehrUUID)
                     .mergeCompositionEntity(composition);
 

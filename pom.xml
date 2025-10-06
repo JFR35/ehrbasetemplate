@@ -101,7 +101,11 @@
 			<version>24.0.0</version>
 			<scope>compile</scope>
 		</dependency>
-
+		<dependency>
+			<groupId>org.apache.httpcomponents</groupId>
+			<artifactId>httpclient</artifactId>
+			<version>4.5.14</version>
+		</dependency>
 		<!--EHRBASE dependencias -->
 		<dependency>
 			<groupId>org.ehrbase.openehr.sdk</groupId>

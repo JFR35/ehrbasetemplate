@@ -1,6 +1,12 @@
 package ehrbase.config;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.http.auth.AuthScope;
+import org.apache.http.auth.UsernamePasswordCredentials;
+import org.apache.http.client.CredentialsProvider;
+import org.apache.http.client.HttpClient;
+import org.apache.http.impl.client.BasicCredentialsProvider;
+import org.apache.http.impl.client.HttpClients;
 import org.ehrbase.openehr.sdk.client.openehrclient.OpenEhrClient;
 import org.ehrbase.openehr.sdk.client.openehrclient.OpenEhrClientConfig;
 import org.ehrbase.openehr.sdk.client.openehrclient.defaultrestclient.DefaultRestClient;
@@ -44,8 +50,7 @@ public class EhrBaseConfig {
 
         FileBasedTemplateProvider provider = new FileBasedTemplateProvider(templateDirectory.toPath());
 
-        // TEST: verificar si el template se carga correctamente
-        String testTemplateId = "Presion Sanguinea"; // debe coincidir con <template_id> dentro del .opt
+        String testTemplateId = "Presion Sanguinea";
         boolean found = provider.find(testTemplateId).isPresent();
         log.info("Template '{}' found: {}", testTemplateId, found);
 
@@ -57,17 +62,45 @@ public class EhrBaseConfig {
     }
 
     @Bean
-    public OpenEhrClient openEhrClient() {
+    public HttpClient httpClient() {
+        // Configurar credenciales para Basic Auth
+        CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+        credentialsProvider.setCredentials(
+                AuthScope.ANY,
+                new UsernamePasswordCredentials(ehrBaseUsername, ehrBasePassword)
+        );
+
+        // Crear HttpClient con autenticación básica
+        return HttpClients.custom()
+                .setDefaultCredentialsProvider(credentialsProvider)
+                .build();
+    }
+
+    @Bean
+    public OpenEhrClient openEhrClient(TemplateProvider templateProvider, HttpClient httpClient) {
         try {
+            // El SDK espera la URL completa incluyendo /ehrbase
             URI uri = URI.create(ehrBaseUrl);
             if (!uri.getScheme().equals("http") && !uri.getScheme().equals("https")) {
                 throw new IllegalArgumentException("Invalid URL scheme: " + ehrBaseUrl);
             }
-            log.info("EHRBase is OK : {}", ehrBaseUrl);
+
+            log.info("Connecting to EHRBase at: {}", ehrBaseUrl);
+            log.info("Using credentials: {}", ehrBaseUsername);
+            log.info("Full URI for SDK: {}", uri);
+
+            // Crear configuración con la URL completa
             OpenEhrClientConfig config = new OpenEhrClientConfig(uri);
-            return new DefaultRestClient(config);
+
+            // Crear cliente con HttpClient y TemplateProvider
+            DefaultRestClient client = new DefaultRestClient(config, templateProvider, httpClient);
+
+            log.info("OpenEhrClient initialized successfully");
+
+            return client;
         } catch (Exception e) {
-            throw new RuntimeException("Failed to initialize EHR client", e);
+            log.error("Failed to initialize OpenEhrClient", e);
+            throw new RuntimeException("Failed to initialize EHR client: " + e.getMessage(), e);
         }
     }
 }

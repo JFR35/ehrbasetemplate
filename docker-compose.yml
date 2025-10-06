@@ -21,7 +21,7 @@ services:
       - ehr_network
 
   ehrbase:
-    image: ehrbase/ehrbase
+    image: ehrbase/ehrbase:2.5.0
     depends_on:
       - postgres_ehrbase
     environment:
